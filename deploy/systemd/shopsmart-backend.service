@@ -1,0 +1,59 @@
+# =====================================================================
+# ShopSmart Support - FastAPI backend (LangGraph multi-agent graph)
+# ---------------------------------------------------------------------
+# Listens on 127.0.0.1:8001 only (host/port come from config.yaml ->
+# backend.host / backend.port). It is never exposed to the internet:
+# only the two Chainlit apps on the same machine call it.
+#
+# Installed by deploy/setup.sh to /etc/systemd/system/. To install by hand:
+#   sudo cp deploy/systemd/*.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now shopsmart-backend
+#
+# Every path below assumes the project lives in /opt/shopsmart-support
+# and runs as the "ubuntu" user. Change them together if you move it.
+# Full guide: EC2_DEPLOYMENT.md
+# =====================================================================
+
+[Unit]
+Description=ShopSmart Support - FastAPI backend (127.0.0.1:8001)
+Documentation=file:///opt/shopsmart-support/EC2_DEPLOYMENT.md
+# The backend calls OpenAI at start-up (models.check_models_on_start), so
+# wait until the network is really up, not just configured.
+Wants=network-online.target
+After=network-online.target
+# Give up after 5 failed starts in 5 minutes (for example a missing secret in
+# .env), instead of restarting forever. Reset with: systemctl reset-failed
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+# The project root: settings.py reads config.yaml and .env from here, and
+# every relative path in config.yaml (data/chroma, data/*.db) starts here.
+WorkingDirectory=/opt/shopsmart-support
+# `python -m backend.main` starts uvicorn with exactly ONE worker on purpose:
+# SQLite and the in-process LangGraph graph cannot be shared across processes.
+ExecStart=/opt/shopsmart-support/.venv/bin/python -m backend.main
+# Print logs immediately (no Python output buffering) so journalctl is live.
+Environment=PYTHONUNBUFFERED=1
+
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+# Light hardening that does not get in the way of the app:
+#   NoNewPrivileges - the process can never gain more rights (no sudo, no setuid)
+#   PrivateTmp      - a private /tmp, invisible to other services
+#   ProtectSystem   - /usr, /boot and /etc are read-only for this service
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+# Logs go to the journal:  journalctl -u shopsmart-backend -f
+SyslogIdentifier=shopsmart-backend
+
+[Install]
+WantedBy=multi-user.target

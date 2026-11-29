@@ -1,0 +1,51 @@
+# =====================================================================
+# ShopSmart Support - Chainlit customer chat
+# ---------------------------------------------------------------------
+# Listens on 127.0.0.1:8000. nginx publishes it on port 80
+# (deploy/nginx/shopsmart-support.conf).
+#
+# The port is set HERE (--port 8000), not by config.yaml -> frontend.customer_port.
+# If you change it, change this file, that config value and the nginx upstream together.
+#
+# Every path below assumes the project lives in /opt/shopsmart-support
+# and runs as the "ubuntu" user. Full guide: EC2_DEPLOYMENT.md
+# =====================================================================
+
+[Unit]
+Description=ShopSmart Support - Chainlit customer chat (127.0.0.1:8000)
+Documentation=file:///opt/shopsmart-support/EC2_DEPLOYMENT.md
+# Start after the backend. "Wants" (not "Requires") means a backend restart does
+# not take the chat down too; the app shows a "backend not reachable" message
+# for a few seconds instead.
+Wants=network-online.target shopsmart-backend.service
+After=network-online.target shopsmart-backend.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+# Project root. Chainlit loads .env from here and creates its own runtime
+# files here (.chainlit/, .files/, chainlit.md). frontend_config.py reads config.yaml from here.
+WorkingDirectory=/opt/shopsmart-support
+# --headless: do not try to open a browser on the server.
+ExecStart=/opt/shopsmart-support/.venv/bin/chainlit run frontend/customer_app.py --host 127.0.0.1 --port 8000 --headless
+Environment=PYTHONUNBUFFERED=1
+# Each Chainlit app gets its OWN login cookie name. Browsers share cookies
+# between ports of the same host, so with the default name ("access_token")
+# logging in on :8080 would log the customer out on :80 (and the other way round).
+Environment=CHAINLIT_AUTH_COOKIE_NAME=shopsmart_customer_session
+
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+SyslogIdentifier=shopsmart-customer
+
+[Install]
+WantedBy=multi-user.target

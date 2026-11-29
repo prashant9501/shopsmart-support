@@ -1,0 +1,21 @@
+# Secrets (.env, and .env.manager created by deploy/setup.sh); keep the template
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Generated data (rebuild with the scripts in scripts/)
+data/chroma/
+data/*.db
+data/*.db-shm
+data/*.db-wal
+
+# Chainlit runtime files
+.chainlit/
+.files/
+chainlit.md

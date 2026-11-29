@@ -1,0 +1,53 @@
+# =====================================================================
+# ShopSmart Support - Chainlit manager console
+# ---------------------------------------------------------------------
+# Listens on 127.0.0.1:8002. nginx publishes it on port 8080
+# (deploy/nginx/shopsmart-support.conf).
+#
+# The port is set HERE (--port 8002), not by config.yaml -> frontend.manager_port.
+# If you change it, change this file, that config value and the nginx upstream together.
+#
+# Every path below assumes the project lives in /opt/shopsmart-support
+# and runs as the "ubuntu" user. Full guide: EC2_DEPLOYMENT.md
+# =====================================================================
+
+[Unit]
+Description=ShopSmart Support - Chainlit manager console (127.0.0.1:8002)
+Documentation=file:///opt/shopsmart-support/EC2_DEPLOYMENT.md
+Wants=network-online.target shopsmart-backend.service
+After=network-online.target shopsmart-backend.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/shopsmart-support
+ExecStart=/opt/shopsmart-support/.venv/bin/chainlit run frontend/manager_app.py --host 127.0.0.1 --port 8002 --headless
+Environment=PYTHONUNBUFFERED=1
+# Own cookie name, so the manager login and a customer login in the same
+# browser do not overwrite each other (see shopsmart-customer.service).
+Environment=CHAINLIT_AUTH_COOKIE_NAME=shopsmart_manager_session
+
+# The manager console signs its login tokens with its OWN secret.
+# Chainlit only checks a token's signature, so if both apps shared
+# CHAINLIT_AUTH_SECRET from .env, a customer's login token would also open
+# the manager console. This file holds a different CHAINLIT_AUTH_SECRET.
+# Values set by systemd win over .env (python-dotenv never overrides an
+# existing variable). deploy/setup.sh creates the file; the start fails
+# loudly if it is missing.
+EnvironmentFile=/opt/shopsmart-support/.env.manager
+
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+SyslogIdentifier=shopsmart-manager
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,57 @@
+# ============================================================
+# ShopSmart Customer Support - project settings
+# ------------------------------------------------------------
+# This file is committed to git. NEVER put secrets here.
+# Credentials and API keys live only in .env (git-ignored).
+# Restart the affected process after changing a value.
+# ============================================================
+
+models:
+  primary: gpt-6-luna            # supervisor classifier + 4 specialist agents
+  secondary: gpt-6.1-terra       # response formatter
+  embedding: text-embedding-3-small
+  check_models_on_start: true    # one tiny test call per model when the backend starts
+
+chunking:
+  chunk_size: 500
+  chunk_overlap: 50
+  separators: ["\n## ", "\n### ", "\n- ", "\n", " "]
+
+retrieval:
+  top_k: 3
+  collection_name: shopsmart_policies
+  chroma_path: data/chroma
+
+escalation:
+  confidence_threshold: 0.6               # below this, a human reviews the ticket
+  platinum_priorities: [high, critical]   # platinum + one of these priorities -> human review
+
+routing:
+  order_id_pattern: "ORD-\\d{5}"
+
+conversation:
+  history_turns: 6               # recent customer messages passed to the specialists
+
+data_files:
+  customers: data/customers.json
+  orders: data/orders.json
+  products: data/products.json
+  tickets: data/tickets.json
+  policies: data/policies.md
+
+paths:
+  checkpoints_db: data/checkpoints.db       # LangGraph SQLite checkpointer
+  support_db: data/support.db               # sessions, turns and escalations tables
+  chainlit_db: data/chainlit_customer.db    # Chainlit chat history (customer app)
+
+backend:
+  host: 127.0.0.1
+  port: 8001
+  api_prefix: /api/v1
+
+frontend:
+  customer_port: 8000
+  manager_port: 8002
+  backend_url: http://127.0.0.1:8001/api/v1
+  poll_interval_seconds: 10
+  request_timeout_seconds: 180
