@@ -159,7 +159,7 @@ Then use **one** of the two options below.
 ### Option A - `git clone` (recommended)
 
 ```bash
-git clone https://github.com/prashant9501/shopsmart-support.git /opt/shopsmart-support
+git clone https://github.com/prashant9501/shopsmart-support.git
 ```
 
 The folder must be empty for `git clone` to work; the `mkdir` above leaves it empty. If you work from your own fork, use its URL instead. If the repository is private, clone with a GitHub personal access token or a deploy key.
