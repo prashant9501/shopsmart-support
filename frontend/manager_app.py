@@ -7,6 +7,13 @@ Run from the project root:
 Login: username "manager", password MANAGER_PASSWORD from .env.
 The manager reviews paused tickets and adds notes; the formatter turns the notes
 into the customer's reply (the manager does not edit the reply directly).
+
+Role check: every entry point (chat start, message, buttons) first calls
+ensure_manager_session(). Chainlit accepts any login token with a valid
+signature, and when both apps sign with the same CHAINLIT_AUTH_SECRET (for
+example both running locally from one .env), a customer's token would
+otherwise open this console too. The token's identifier and role are part of
+the signed payload, so a customer cannot change them.
 """
 
 import json
@@ -19,7 +26,12 @@ from frontend_config import load_frontend_secrets
 
 MANAGER_SECRETS = load_frontend_secrets(["MANAGER_PASSWORD", "MANAGER_TOKEN", "CHAINLIT_AUTH_SECRET"])
 MANAGER_USERNAME = "manager"
+MANAGER_ROLE = "manager"
 NOTES_TIMEOUT_SECONDS = 1800   # 30 minutes to write the notes
+ACCESS_DENIED_MESSAGE = (
+    "This console is for ShopSmart managers only. "
+    "Please log out and sign in with the manager account."
+)
 
 
 @cl.password_auth_callback
@@ -27,8 +39,34 @@ async def authenticate_manager(username: str, password: str):
     username_ok = secrets.compare_digest(username.strip().lower(), MANAGER_USERNAME)
     password_ok = secrets.compare_digest(password, MANAGER_SECRETS["MANAGER_PASSWORD"])
     if username_ok and password_ok:
-        return cl.User(identifier=MANAGER_USERNAME, metadata={"role": "manager"})
+        return cl.User(identifier=MANAGER_USERNAME, metadata={"role": MANAGER_ROLE})
     return None
+
+
+def is_manager_user(user: cl.User | None) -> bool:
+    """Return True only for the user that authenticate_manager() logs in.
+
+    Both the identifier and the role must match. A customer's login token always
+    carries identifier CUST-xxxx and role "customer", and the customer app never
+    accepts the username "manager" (it is not a known customer ID).
+    """
+    if user is None:
+        return False
+    user_metadata = user.metadata or {}
+    return user.identifier == MANAGER_USERNAME and user_metadata.get("role") == MANAGER_ROLE
+
+
+async def ensure_manager_session() -> bool:
+    """Return True when the logged-in user is the manager.
+
+    Otherwise, show an access-denied message and return False, so the caller
+    stops before touching the escalation queue.
+    """
+    session_user = cl.user_session.get("user")
+    if is_manager_user(session_user):
+        return True
+    await cl.Message(content=ACCESS_DENIED_MESSAGE).send()
+    return False
 
 
 def refresh_action() -> cl.Action:
@@ -80,22 +118,34 @@ def format_ticket_context(escalation: dict) -> str:
 
 @cl.on_chat_start
 async def start_console():
+    """Greet the manager and show the review queue."""
+    if not await ensure_manager_session():
+        return
     await cl.Message(content="Welcome to the ShopSmart manager console.").send()
     await show_pending_queue()
 
 
 @cl.on_message
 async def handle_manager_message(message: cl.Message):
+    """Any typed message just refreshes the queue."""
+    if not await ensure_manager_session():
+        return
     await show_pending_queue()
 
 
 @cl.action_callback("refresh_queue")
 async def refresh_queue(action: cl.Action):
+    """The "Refresh queue" button."""
+    if not await ensure_manager_session():
+        return
     await show_pending_queue()
 
 
 @cl.action_callback("review_ticket")
 async def review_ticket(action: cl.Action):
+    """The "Review <ticket>" button: show the ticket, collect notes, resume the graph."""
+    if not await ensure_manager_session():
+        return
     thread_id = action.payload["thread_id"]
     manager_token = MANAGER_SECRETS["MANAGER_TOKEN"]
     try:

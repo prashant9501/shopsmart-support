@@ -102,7 +102,7 @@ The tests use fake models, so they cost nothing and need no API key:
 pytest
 ```
 
-You should see `14 passed`. They check the three notebook bug fixes (see "What changed from the notebook" below), the full human-review flow, and that a paused ticket survives a restart.
+You should see `23 passed`. They check the three notebook bug fixes (see "What changed from the notebook" below), the full human-review flow, that a paused ticket survives a restart, and that the manager console refuses a customer's login.
 
 ### 6. Build the policy index (once)
 
@@ -204,7 +204,7 @@ shopsmart-support/
 ├── scripts/
 │   ├── ingest_policies.py  # policies.md -> ChromaDB (run once)
 │   └── evaluate_routing.py # 20-ticket routing accuracy + TKT-00008 check (S25)
-├── tests/                  # 14 tests with fake models (no API cost)
+├── tests/                  # 23 tests with fake models (no API cost)
 ├── EC2_DEPLOYMENT.md        # step-by-step EC2 deployment guide
 └── deploy/
     ├── setup.sh            # one-shot, re-runnable EC2 installer (sudo bash deploy/setup.sh)
